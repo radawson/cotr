@@ -11,17 +11,25 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
-      - name: Set up JDK 21
+
+      # build.gradle.kts sets the Java toolchain to 25. Gradle and Paperweight
+      # need that JDK on the runner; JDK 21 cannot compile this project.
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: 'temurin'
-      
+
+      # settings.gradle.kts includes the shared library as a composite build
+      # at ../clockworx-data and substitutes org.clockworx:clockworx-data.
+      # The runner only checks out this repo, so clone the sibling first.
+      - name: Checkout clockworx-data
+        run: git clone --depth 1 https://github.com/radawson/clockworx-data.git ../clockworx-data
+
       - name: Cache Gradle dependencies
         uses: actions/cache@v4
         with:
@@ -31,16 +39,19 @@ jobs:
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
-      
+
       - name: Make gradlew executable
         run: chmod +x gradlew
-      
+
+      # shadowJar is the installable plugin. archiveClassifier "all" bundles
+      # clockworx-data's classes; the plain jar does not.
       - name: Build shadow JAR
         run: ./gradlew shadowJar
-      
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: CoinOfTheRealm-JAR
-          path: build/libs/CoinOfTheRealm-*.jar
+          path: build/libs/CoinOfTheRealm-*-all.jar
+          if-no-files-found: error
           retention-days: 90
