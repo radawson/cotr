@@ -1,7 +1,10 @@
 {
   "pack": {
-    "pack_format": 84,
-    "description": "Coin of the Realm Resource Pack"
+    "description": "Coin of the Realm Resource Pack",
+    "min_format": [
+      97,
+      1
+    ],
+    "max_format": 97
   }
 }
-

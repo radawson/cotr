@@ -1,23 +1,14 @@
-Coin of the Realm Texture
-==========================
+Coin of the Realm texture atlas
+===============================
 
-This directory should contain a texture file named: coin_of_the_realm.png
+coin.png is a 64x64 atlas used by the 3D coin model:
+- Top-left 32x32: obverse (crown over crossed hammers)
+- Top-right 32x32: reverse (mint mark and ring)
+- Strip at y=32..39: reeded edge
 
-Requirements:
-- Size: 16x16 pixels (standard Minecraft item texture size)
-- Format: PNG with transparency support
-- Content: A small, round, gold coin design
+The plugin has one gold denomination, so this atlas is the
+complete coin design. Rebuild it with:
+  python3 tools/build_coin_assets.py
 
-The texture will be used when players have the resource pack installed.
-Players without the resource pack will see a gold nugget as a fallback.
-
-To create the texture:
-1. Design a 16x16 pixel gold coin texture
-2. Save it as coin_of_the_realm.png in this directory
-3. The texture should be circular/round to represent a coin
-4. Use gold/yellow colors to match the "Coin of the Realm" theme
-
-Example design ideas:
-- Circular coin with a border
-- Simple gold circle with a symbol or text in the center
-- Stylized coin with decorative elements
+The item model key stays cotr:coin, which loads
+assets/cotr/items/coin.json. Existing coins keep that key.

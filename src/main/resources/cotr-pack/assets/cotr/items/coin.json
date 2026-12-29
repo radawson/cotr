@@ -1,6 +1,6 @@
 {
-    "model": {
-      "type": "minecraft:model",
-      "model": "cotr:item/coin"
-    }
+  "model": {
+    "type": "minecraft:model",
+    "model": "cotr:item/coin"
   }
+}
