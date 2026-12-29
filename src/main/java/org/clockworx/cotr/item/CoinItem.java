@@ -108,7 +108,10 @@ public class CoinItem {
         }
         meta.lore(lore);
 
-        // Set item model for resource pack texture (newer Paper API)
+        // Set the item_model component. The default key cotr:coin loads
+        // assets/cotr/items/coin.json from the resource pack, which points at
+        // the 3D coin model. Coins already in player inventories keep this key,
+        // so replacing the pack is enough to show the new look.
         NamespacedKey modelKey = coinConfig.getItemModelKey();
         if (modelKey != null) {
             plugin.debug("CoinItem.createCoin() - Setting item model: {} (namespace='{}', key='{}')", 

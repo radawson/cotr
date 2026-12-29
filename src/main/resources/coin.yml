@@ -15,7 +15,9 @@ item: "cotr:coin"
 fallback-item: "minecraft:gold_nugget"
 
 # Item model for resource pack (namespace:key format)
-# This references assets/cotr/items/coin.json in the resource pack
+# This references assets/cotr/items/coin.json in the resource pack.
+# That definition draws the solid 3D coin model. Existing coins already
+# store this key, so a resource-pack update is enough to change the look.
 # Format: "namespace:key" (e.g., "cotr:coin")
 model: "cotr:coin"
 

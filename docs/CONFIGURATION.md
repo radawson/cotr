@@ -52,22 +52,23 @@ coin:
 **Default**: `"cotr:coin"`  
 **Required**: No
 
-Specifies the item model to use from the resource pack. This references the model file in your resource pack at `assets/<namespace>/models/item/<key>.json`.
+Specifies the item model to use from the resource pack. This is the `item_model` component key. The default `cotr:coin` loads `assets/cotr/items/coin.json`, which points at the 3D model `assets/cotr/models/item/coin.json`.
 
 **Format**: `namespace:key`
 
 **Examples**:
 ```yaml
 coin:
-  model: "cotr:coin"           # References assets/cotr/models/item/coin.json
-  model: "custom:gold_coin"    # References assets/custom/models/item/gold_coin.json
+  model: "cotr:coin"           # Loads assets/cotr/items/coin.json
+  model: "custom:gold_coin"    # Loads assets/custom/items/gold_coin.json
 ```
 
 **Notes**:
 - This is the modern way to specify custom item models (replaces CustomModelData)
 - If not specified, the plugin will fall back to CustomModelData
-- The model must exist in your resource pack for players to see the custom texture
+- The item definition and model must exist in the resource pack for players to see the custom coin
 - Players without the resource pack will see the base material specified in `coin.item`
+- Existing coins keep the same `item_model` key, so updating the resource pack changes their appearance without a data migration
 
 ### `coin.display-name`
 

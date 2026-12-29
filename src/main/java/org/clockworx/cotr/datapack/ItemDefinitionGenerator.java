@@ -79,11 +79,16 @@ public class ItemDefinitionGenerator {
             json.append("    ]");
         }
         
-        // Item model component (if model is configured)
+        // Item model component (if model is configured).
+        // Since 1.21.4 the item_model component names the client item definition
+        // at assets/<namespace>/items/<key>.json, not the model under models/item.
+        // The default coin key is cotr:coin, which loads assets/cotr/items/coin.json.
+        // Coins already in inventories store that same key, so they pick up the
+        // new 3D model with no data migration.
         if (coinConfig.getModelNamespace() != null && coinConfig.getModelKey() != null) {
-            String modelPath = coinConfig.getModelNamespace() + ":item/" + coinConfig.getModelKey();
+            String modelId = coinConfig.getModelNamespace() + ":" + coinConfig.getModelKey();
             json.append(",\n");
-            json.append("    \"minecraft:item_model\": \"").append(escapeJson(modelPath)).append("\"");
+            json.append("    \"minecraft:item_model\": \"").append(escapeJson(modelId)).append("\"");
         }
         
         // Max stack size component
