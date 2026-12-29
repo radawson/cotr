@@ -29,7 +29,18 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK_DIR = ROOT / "src/main/resources/cotr-pack"
 ZIP_PATH = ROOT / "src/main/resources/cotr-resources.zip"
 CONFIG_PATH = ROOT / "src/main/resources/config.yml"
-PREVIEW_DIR = Path("/opt/cursor/artifacts")
+# Previews stay inside the checkout so a normal rebuild does not need the
+# agent artifact directory. When that directory is present, copies are
+# written there as well for the pull request.
+PREVIEW_DIR = ROOT / "build/coin-previews"
+ARTIFACT_DIR = Path("/opt/cursor/artifacts")
+
+# The plugin builds against Paper 26.1.2 and the task target is 26.3.
+# These ranges use the 26.3 pack.mcmeta schema and still load on 26.1.2.
+RESOURCE_MIN_FORMAT = 84
+RESOURCE_MAX_FORMAT = 97
+DATA_MIN_FORMAT = [101, 1]
+DATA_MAX_FORMAT = 121
 
 # Atlas is 64x64 so each face can be 32x32 and stay crisp in the inventory.
 ATLAS = 64
@@ -518,8 +529,8 @@ def write_pack_files(atlas: Image.Image) -> None:
         {
             "pack": {
                 "description": "Coin of the Realm Resource Pack",
-                "min_format": [97, 1],
-                "max_format": 97,
+                "min_format": RESOURCE_MIN_FORMAT,
+                "max_format": RESOURCE_MAX_FORMAT,
             }
         },
     )
@@ -544,6 +555,8 @@ def write_pack_files(atlas: Image.Image) -> None:
                 "The plugin has one gold denomination, so this atlas is the",
                 "complete coin design. Rebuild it with:",
                 "  python3 tools/build_coin_assets.py",
+                "",
+                "Preview images are written to build/coin-previews.",
                 "",
                 "The item model key stays cotr:coin, which loads",
                 "assets/cotr/items/coin.json. Existing coins keep that key.",
@@ -594,7 +607,7 @@ def validate_pack() -> None:
     """Fail if the pack is missing files, textures, or closed faces."""
     meta = json.loads((PACK_DIR / "pack.mcmeta").read_text(encoding="utf-8"))
     pack = meta["pack"]
-    if pack.get("min_format") != [97, 1] or pack.get("max_format") != 97:
+    if pack.get("min_format") != RESOURCE_MIN_FORMAT or pack.get("max_format") != RESOURCE_MAX_FORMAT:
         raise SystemExit(f"unexpected pack format: {pack}")
 
     item_def = json.loads((PACK_DIR / "assets/cotr/items/coin.json").read_text(encoding="utf-8"))
@@ -849,6 +862,21 @@ def render_previews(model, atlas) -> None:
     sheet.save(PREVIEW_DIR / "coin-preview-sheet.png")
     atlas.resize((256, 256), Image.NEAREST).save(PREVIEW_DIR / "coin-atlas.png")
     print(f"wrote {PREVIEW_DIR / 'coin-preview-sheet.png'}")
+    copy_previews_to_artifacts()
+
+
+def copy_previews_to_artifacts() -> None:
+    """Copy previews into the agent artifact directory when it is available."""
+    try:
+        ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return
+    if not ARTIFACT_DIR.is_dir():
+        return
+    for path in PREVIEW_DIR.glob("*.png"):
+        target = ARTIFACT_DIR / path.name
+        target.write_bytes(path.read_bytes())
+        print(f"copied {target}")
 
 
 def update_datapack_meta() -> None:
@@ -858,8 +886,8 @@ def update_datapack_meta() -> None:
         {
             "pack": {
                 "description": "Coin of the Realm Data Pack",
-                "min_format": [121, 0],
-                "max_format": 121,
+                "min_format": DATA_MIN_FORMAT,
+                "max_format": DATA_MAX_FORMAT,
             }
         },
     )

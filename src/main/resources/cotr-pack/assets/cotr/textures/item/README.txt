@@ -10,5 +10,7 @@ The plugin has one gold denomination, so this atlas is the
 complete coin design. Rebuild it with:
   python3 tools/build_coin_assets.py
 
+Preview images are written to build/coin-previews.
+
 The item model key stays cotr:coin, which loads
 assets/cotr/items/coin.json. Existing coins keep that key.

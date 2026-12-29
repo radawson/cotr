@@ -209,10 +209,10 @@ public class DataPackManager {
         try (FileWriter writer = new FileWriter(packMetaFile)) {
             writer.write("{\n");
             writer.write("  \"pack\": {\n");
-            // Minecraft 26.3 data packs declare a format range instead of the
-            // old single pack_format field. 121.0 is the 26.3 data pack format.
+            // Data packs from 1.21.9 onward declare a format range. This range
+            // starts at Paper 26.1.2 (101.1) and includes Minecraft 26.3 (121).
             writer.write("    \"description\": \"Coin of the Realm Data Pack\",\n");
-            writer.write("    \"min_format\": [121, 0],\n");
+            writer.write("    \"min_format\": [101, 1],\n");
             writer.write("    \"max_format\": 121\n");
             writer.write("  }\n");
             writer.write("}\n");

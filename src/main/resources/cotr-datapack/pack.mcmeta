@@ -2,8 +2,8 @@
   "pack": {
     "description": "Coin of the Realm Data Pack",
     "min_format": [
-      121,
-      0
+      101,
+      1
     ],
     "max_format": 121
   }

@@ -21,7 +21,7 @@ resource-pack:
   # SHA-1 hash of the resource pack (optional, but recommended for security)
   # Leave empty to skip hash verification
   # You can get the hash using: sha1sum cotr-resources.zip
-  hash: "3454bc6efcc434b0df30c4f76526670296ffe639"
+  hash: "95187d77076bfb51f6b6d059fb743c0fab72c597"
   
   # Whether to prompt players to accept the resource pack
   # If false, resource pack will be applied automatically (may require server.properties setting)
