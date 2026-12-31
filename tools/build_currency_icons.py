@@ -4,8 +4,9 @@ Draw Bag of Coins and Coin Purse icons for the Coin of the Realm pack.
 
 The coin atlas is 64x64, with 32x32 faces. These item textures are also
 64x64 so the bag and purse can carry the same gold rim, top-left light,
-and outline weight as cotr:coin. Purse fill states stay separate textures
-selected by range_dispatch on custom_model_data.
+and outline weight as cotr:coin. The purse has no collar: a short cinched
+neck holds the drawstring, and fill states stay separate textures selected
+by range_dispatch on custom_model_data.
 
 Rebuild with:
     python3 tools/build_currency_icons.py
@@ -567,33 +568,6 @@ def draw_toggle(px, x: int, y: int) -> None:
     put(px, x + 2, y + 4, OUTLINE)
 
 
-def closed_ruffle_top(x: float, cx: float, collar_top: float) -> float:
-    """Scalloped closed rim: four rounded peaks with deeper valleys between them."""
-    # Map x across the collar into a repeating lobe.
-    period = 5.2
-    phase = ((x - cx + 10.4) / period) % 1.0
-    # Peak in the middle of each lobe, valley at the joins.
-    lobe = math.sin(phase * math.pi)
-    return collar_top + 3.6 * (1.0 - lobe)
-
-
-def paint_closed_ruffle(collar, cx: float, collar_top: float, seam_y: float, collar_rx: float) -> None:
-    """
-    Closed gathered collar.
-
-    A scalloped leather rim sits on a short gathered band that pinches into
-    the seam. The mouth stays shut, so no interior or coins show.
-    """
-    for y in range(SIZE):
-        for x in range(SIZE):
-            top = closed_ruffle_top(x + 0.5, cx, collar_top)
-            t = 0.0 if seam_y <= collar_top else (y + 0.5 - collar_top) / (seam_y - collar_top)
-            t = min(max(t, 0.0), 1.0)
-            flare = collar_rx * (1.06 - 0.20 * t)
-            if top < 900 and y + 0.5 >= top and y + 0.5 <= seam_y + 1 and abs(x + 0.5 - cx) <= flare:
-                collar[y][x] = True
-
-
 def draw_purse_cord(px, x0: int, y0: int, x1: int, y1: int) -> None:
     """Gold cord from an eyelet down to its toggle, with a slight outward curve."""
     steps = max(abs(x1 - x0), abs(y1 - y0), 1)
@@ -607,85 +581,101 @@ def draw_purse_cord(px, x0: int, y0: int, x1: int, y1: int) -> None:
         put(px, x + 2, y, CORD_DARK)
 
 
+def draw_cinched_neck(mask, cx: float, neck_y: float, neck_rx: float) -> None:
+    """
+    Short gathered neck closed by the drawstring.
+
+    A few pinched leather folds sit right at the cinch. Nothing flares
+    above the tie, so the old tall collar is gone.
+    """
+    top = neck_y - 3.0
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if y + 0.5 < top or y + 0.5 > neck_y + 3.0:
+                continue
+            # Tight at the tie, opening a little into the pouch below.
+            t = (y + 0.5 - top) / max(neck_y + 3.0 - top, 1.0)
+            half = neck_rx * (0.78 + 0.22 * t)
+            # Small pinched peaks, kept inside the neck width.
+            peak = 0.7 * math.sin((x + 0.5 - cx) / max(neck_rx, 1.0) * math.pi * 2.4)
+            if y + 0.5 < top + 1.4 + peak:
+                continue
+            if abs(x + 0.5 - cx) <= half:
+                mask[y][x] = True
+
+
 def draw_purse(fill: str) -> Image.Image:
     """
-    Closed leather coin purse.
+    Closed leather coin purse with no collar.
 
-    The collar stays gathered shut, so fill level is shown only by the body:
-    empty sags, partial rounds, and full bulges. Loose coins are not drawn.
+    The top is a short cinched neck held by a gold drawstring. Fill level
+    is shown only by the body: empty sags, partial rounds, and full bulges.
     """
     img = new_canvas()
     px = img.load()
     cx = 32.0
-    collar_top = 7.0
-    seam_y = 24.0
+    # Collar is gone, so the pouch sits in the middle of the 64x64 canvas
+    # and the body uses more of the available pixels.
     if fill == "empty":
-        body_rx, bottom_y = 14.0, 54.0
+        neck_y, neck_rx = 16.0, 5.4
+        body_cx, body_cy, body_rx, body_ry = 32.0, 36.5, 16.2, 18.8
     elif fill == "partial":
-        body_rx, bottom_y = 17.0, 56.0
+        neck_y, neck_rx = 15.0, 6.0
+        body_cx, body_cy, body_rx, body_ry = 32.0, 37.0, 19.8, 20.2
     else:
-        body_rx, bottom_y = 19.5, 58.0
+        neck_y, neck_rx = 14.0, 6.4
+        body_cx, body_cy, body_rx, body_ry = 32.0, 37.5, 22.8, 21.6
 
     body = [[False] * SIZE for _ in range(SIZE)]
-    collar = [[False] * SIZE for _ in range(SIZE)]
-
-    # Rounded pouch body. Empty sits lower and narrower; full is a taut bulge.
-    if fill == "empty":
-        body_cy, body_ry = 40.0, 15.0
-    elif fill == "partial":
-        body_cy, body_ry = 40.5, 16.5
-    else:
-        body_cy, body_ry = 41.0, 18.0
     for y in range(SIZE):
         for x in range(SIZE):
-            if y + 0.5 < seam_y - 0.5:
+            if y + 0.5 < neck_y:
                 continue
-            dx = (x + 0.5 - cx) / body_rx
+            dx = (x + 0.5 - body_cx) / body_rx
             dy = (y + 0.5 - body_cy) / body_ry
-            # Empty pouches sag: flatten the top a little and drop the belly.
+            # Empty pouches sag: flatten the shoulders and drop the belly.
             if fill == "empty":
-                dy = (y + 0.5 - body_cy) / (body_ry + (0.8 if y > body_cy else 0.0))
+                dy = (y + 0.5 - body_cy) / (body_ry + (1.1 if y > body_cy else -0.6))
             if dx * dx + dy * dy <= 1.0:
                 body[y][x] = True
-    # Join the pouch to the seam so the collar does not float above the body.
-    join_half = body_rx * (0.62 if fill == "empty" else 0.70)
-    for y in range(int(seam_y) - 1, int(seam_y) + 4):
+    draw_cinched_neck(body, cx, neck_y, neck_rx)
+    # Keep the neck tight for a couple of rows, then swell into the pouch.
+    for y in range(int(neck_y), int(neck_y) + 7):
+        t = (y - neck_y) / 6.0
+        half = neck_rx + 0.6 + (body_rx * 0.62 - neck_rx) * (t * t)
         for x in range(SIZE):
-            if abs(x + 0.5 - cx) <= join_half:
+            if abs(x + 0.5 - cx) <= half:
                 body[y][x] = True
-
-    # Gathered ruffled collar, closed at the top.
-    collar_rx = 11.4 if fill == "empty" else 12.6
-    paint_closed_ruffle(collar, cx, collar_top, seam_y, collar_rx)
-
-    silhouette = [[body[y][x] or collar[y][x] for x in range(SIZE)] for y in range(SIZE)]
 
     for y in range(SIZE):
         for x in range(SIZE):
-            if not silhouette[y][x]:
+            if not body[y][x]:
                 continue
-            light = light_amount(x + 0.5, y + 0.5, cx, (seam_y + bottom_y) / 2.0, body_rx)
-            dx = (x + 0.5 - cx) / body_rx
-            dy = (y + 0.5 - (seam_y + bottom_y) / 2.0) / max(bottom_y - seam_y, 1.0)
+            light = light_amount(x + 0.5, y + 0.5, body_cx, body_cy, body_rx)
+            dx = (x + 0.5 - body_cx) / body_rx
+            dy = (y + 0.5 - body_cy) / body_ry
             light -= 0.2 * (dx * dx + dy * dy)
-            # Collar is the same leather, lifted only enough to read as gathered.
-            if collar[y][x] and not body[y][x]:
-                light += 0.04
             put(px, x, y, shade_purse(light))
-    outline_mask(px, silhouette)
+    outline_mask(px, body)
 
-    # Seam band where the collar meets the body.
-    for x in range(SIZE):
-        if not silhouette[int(seam_y)][x]:
-            continue
-        put(px, x, int(seam_y), PURSE_SEAM)
-        put(px, x, int(seam_y) + 1, PURSE_MID)
-        if x % 2 == 0:
-            put(px, x, int(seam_y) - 1, STITCH)
+    # A few pinched folds right at the drawstring.
+    for fold in (-3, 0, 3):
+        for y in range(int(neck_y) - 3, int(neck_y)):
+            x = int(cx + fold)
+            if 0 <= x < SIZE and 0 <= y < SIZE and body[y][x]:
+                put(px, x, y, PURSE_DARK)
+
+    # Gold drawstring cinched around the short neck.
+    tie_half = int(round(neck_rx))
+    tie_y = int(neck_y)
+    for x in range(int(cx) - tie_half, int(cx) + tie_half + 1):
+        put(px, x, tie_y, CORD_DARK)
+        put(px, x, tie_y + 1, CORD_HI if x <= cx else CORD)
+        put(px, x, tie_y + 2, CORD_DARK)
 
     # Dashed stitching just inside the rounded body edge.
     stitch_pts = []
-    for y in range(int(seam_y) + 3, SIZE - 1):
+    for y in range(tie_y + 4, SIZE - 1):
         xs = [x for x in range(SIZE) if body[y][x]]
         if len(xs) < 6:
             continue
@@ -698,31 +688,24 @@ def draw_purse(fill: str) -> Image.Image:
             stitch_pts.append((x, bottom_row - 2))
     draw_dashed_stitch(px, stitch_pts)
 
-    # Valley shadows between the closed ruffle lobes.
-    for fold in (-6, -2, 2, 6):
-        x = int(cx + fold)
-        start = int(closed_ruffle_top(x + 0.5, cx, collar_top)) + 1
-        for y in range(start, start + 5):
-            if 0 <= x < SIZE and 0 <= y < SIZE and collar[y][x]:
-                put(px, x, y, PURSE_DARK)
-
     if fill == "empty":
         # Soft wrinkles on the sagging empty body.
+        wrinkle_y = int(body_cy)
         for x, y in (
-            (25, 33), (26, 34), (27, 35), (28, 36),
-            (37, 36), (38, 37), (39, 38),
-            (29, 43), (30, 44), (31, 45), (34, 46),
+            (26, wrinkle_y - 4), (27, wrinkle_y - 3), (28, wrinkle_y - 2),
+            (37, wrinkle_y - 2), (38, wrinkle_y - 1), (39, wrinkle_y),
+            (29, wrinkle_y + 4), (30, wrinkle_y + 5), (31, wrinkle_y + 6),
         ):
             if 0 <= x < SIZE and 0 <= y < SIZE and body[y][x]:
                 put(px, x, y, PURSE_DARK)
                 put(px, x + 1, y, PURSE_MID)
 
-    # Two eyelets, cords, and gold toggles on the front.
-    left_eye, right_eye = 27, 37
-    eye_y = int(seam_y) + 4
+    # Two gold cords leave the cinch and end in cylindrical toggles.
+    left_eye, right_eye = int(cx) - 4, int(cx) + 4
+    eye_y = tie_y + 3
     draw_eyelet(px, left_eye, eye_y)
     draw_eyelet(px, right_eye, eye_y)
-    toggle_y = eye_y + (14 if fill == "full" else 12)
+    toggle_y = eye_y + (16 if fill == "full" else 14)
     draw_purse_cord(px, left_eye, eye_y + 1, left_eye - 1, toggle_y)
     draw_purse_cord(px, right_eye, eye_y + 1, right_eye + 1, toggle_y)
     draw_toggle(px, left_eye - 1, toggle_y)
