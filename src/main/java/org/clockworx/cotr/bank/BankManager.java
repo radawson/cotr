@@ -1,11 +1,10 @@
 package org.clockworx.cotr.bank;
 
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.clockworx.cotr.CoinOfTheRealmPlugin;
 import org.clockworx.cotr.bank.impl.CotrBankController;
 import org.clockworx.cotr.config.ConfigManager;
-import org.clockworx.cotr.item.CoinItem;
+import org.clockworx.cotr.item.CurrencyItems;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -997,13 +996,7 @@ public class BankManager {
      * @return The total number of coins
      */
     private int countCoinsInInventory(@NotNull Player player) {
-        int total = 0;
-        for (ItemStack item : player.getInventory().getContents()) {
-            if (item != null && CoinItem.isCoin(item)) {
-                total += item.getAmount();
-            }
-        }
-        return total;
+        return CurrencyItems.countPhysicalCoins(player);
     }
     
     /**
@@ -1013,21 +1006,7 @@ public class BankManager {
      * @param amount The number of coins to remove
      */
     private void removeCoinsFromInventory(@NotNull Player player, int amount) {
-        for (ItemStack item : player.getInventory().getContents()) {
-            if (item != null && CoinItem.isCoin(item)) {
-                int itemAmount = item.getAmount();
-                if (itemAmount <= amount) {
-                    player.getInventory().removeItem(item);
-                    amount -= itemAmount;
-                } else {
-                    item.setAmount(itemAmount - amount);
-                    amount = 0;
-                }
-                if (amount <= 0) {
-                    break;
-                }
-            }
-        }
+        CurrencyItems.removeCoinValue(player, amount);
     }
     
     /**
@@ -1037,20 +1016,7 @@ public class BankManager {
      * @param amount The number of coins to give
      */
     private void giveCoinsToPlayer(@NotNull Player player, int amount) {
-        while (amount > 0) {
-            int stackSize = Math.min(amount, 64);
-            ItemStack coin = CoinItem.createCoin(stackSize);
-            
-            HashMap<Integer, ItemStack> overflow = player.getInventory().addItem(coin);
-            if (!overflow.isEmpty()) {
-                // Drop overflow on ground
-                for (ItemStack item : overflow.values()) {
-                    player.getWorld().dropItemNaturally(player.getLocation(), item);
-                }
-            }
-            
-            amount -= stackSize;
-        }
+        CurrencyItems.giveCoins(player, amount);
     }
     
     // ========== Daily Transaction Limits Methods ==========

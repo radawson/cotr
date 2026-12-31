@@ -14,7 +14,11 @@ import org.clockworx.cotr.bank.AccountRole;
 import org.clockworx.cotr.bank.BankManager;
 import org.clockworx.cotr.bank.exchange.BankExchangeService;
 import org.clockworx.cotr.entity.CoinEntityManager;
+import org.clockworx.cotr.item.CoinBagItem;
 import org.clockworx.cotr.item.CoinItem;
+import org.clockworx.cotr.item.CoinPurseItem;
+import org.clockworx.cotr.item.CurrencyItems;
+import org.clockworx.cotr.item.PurseMath;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -79,6 +83,12 @@ public class CotrCommand implements CommandExecutor, TabCompleter {
                 return handleInfo(sender, args);
             case "reload":
                 return handleReload(sender, args);
+            case "bag":
+                return handleBag(sender, args);
+            case "unbag":
+                return handleUnbag(sender, args);
+            case "purse":
+                return handlePurse(sender, args);
             default:
                 plugin.debug("CotrCommand.onCommand() - Unknown subcommand: {}", subcommand);
                 sender.sendMessage(Component.text("Unknown subcommand: " + subcommand, NamedTextColor.RED));
@@ -103,6 +113,13 @@ public class CotrCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Component.text("  give <player> [account] <amount> - Transfer coins (bank-to-bank)", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("  request <player> [account] <amount> - Request coins from player", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("  account <create|list|members|add|remove|delete> - Manage accounts", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  bag [n] - Convert 64*n coins into n bags", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  unbag [n] - Convert n bags back into coins", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  bag give <player> [n] - Admin: give bags", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  purse - Show held purse contents", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  purse deposit <n|all> - Put coins and bags into a purse", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  purse withdraw <n|all> - Take coins out of a purse", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("  purse give [player] - Admin: give an empty purse", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("  info - Admin: View plugin information", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("  reload - Admin: Reload config.yml / coin.yml from disk", NamedTextColor.GRAY));
     }
@@ -974,6 +991,7 @@ public class CotrCommand implements CommandExecutor, TabCompleter {
         CoinOfTheRealmPlugin plugin = CoinOfTheRealmPlugin.getInstance();
         boolean ok = plugin.getConfigManager().reload();
         if (ok) {
+            plugin.reloadCurrencyFeatures();
             sender.sendMessage(Component.text("Coin of the Realm configuration reloaded.", NamedTextColor.GREEN));
             sender.sendMessage(Component.text("(resource-pack URL/hash re-read; joining players will get the current pack)", NamedTextColor.GRAY));
         } else {
@@ -1001,6 +1019,275 @@ public class CotrCommand implements CommandExecutor, TabCompleter {
         return true;
     }
     
+    /**
+     * /cotr bag [n] converts coins into bags. /cotr bag give is admin-only.
+     */
+    private boolean handleBag(@NotNull CommandSender sender, @NotNull String[] args) {
+        CoinOfTheRealmPlugin plugin = CoinOfTheRealmPlugin.getInstance();
+        if (!plugin.getConfigManager().getBagConfig().isEnabled()) {
+            sender.sendMessage(Component.text("Bags of Coins are disabled.", NamedTextColor.RED));
+            return true;
+        }
+        if (args.length >= 2 && args[1].equalsIgnoreCase("give")) {
+            return handleBagGive(sender, args);
+        }
+        if (!sender.hasPermission("cotr.command.bag")) {
+            sender.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("This command can only be used by players.", NamedTextColor.RED));
+            return true;
+        }
+        int bags = 1;
+        if (args.length >= 2) {
+            try {
+                bags = Integer.parseInt(args[1]);
+            } catch (NumberFormatException e) {
+                sender.sendMessage(Component.text("Invalid amount: " + args[1], NamedTextColor.RED));
+                return true;
+            }
+        }
+        if (bags < 1) {
+            sender.sendMessage(Component.text("Amount must be at least 1", NamedTextColor.RED));
+            return true;
+        }
+        int bagValue = plugin.getConfigManager().getBagConfig().getValue();
+        int needed = bags * bagValue;
+        if (CurrencyItems.countLooseCoins(player) < needed) {
+            sender.sendMessage(Component.text("You need " + needed + " coins to make " + bags + " bag(s).", NamedTextColor.RED));
+            return true;
+        }
+        CurrencyItems.removeLooseCoins(player, needed);
+        CurrencyItems.giveBags(player, bags);
+        sender.sendMessage(Component.text("Converted " + needed + " coins into " + bags + " bag(s).", NamedTextColor.GREEN));
+        return true;
+    }
+
+    private boolean handleBagGive(@NotNull CommandSender sender, @NotNull String[] args) {
+        if (!sender.hasPermission("cotr.command.bag.give")) {
+            sender.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
+            return true;
+        }
+        if (args.length < 3) {
+            sender.sendMessage(Component.text("Usage: /cotr bag give <player> [amount]", NamedTextColor.RED));
+            return true;
+        }
+        Player target = sender.getServer().getPlayer(args[2]);
+        if (target == null) {
+            sender.sendMessage(Component.text("Player not found: " + args[2], NamedTextColor.RED));
+            return true;
+        }
+        int amount = 1;
+        if (args.length >= 4) {
+            try {
+                amount = Integer.parseInt(args[3]);
+            } catch (NumberFormatException e) {
+                sender.sendMessage(Component.text("Invalid amount: " + args[3], NamedTextColor.RED));
+                return true;
+            }
+        }
+        if (amount < 1) {
+            sender.sendMessage(Component.text("Amount must be at least 1", NamedTextColor.RED));
+            return true;
+        }
+        CurrencyItems.giveBags(target, amount);
+        sender.sendMessage(Component.text("Gave " + amount + " bag(s) to " + target.getName() + ".", NamedTextColor.GREEN));
+        return true;
+    }
+
+    /**
+     * /cotr unbag [n] converts bags back into coins.
+     */
+    private boolean handleUnbag(@NotNull CommandSender sender, @NotNull String[] args) {
+        if (!sender.hasPermission("cotr.command.unbag")) {
+            sender.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("This command can only be used by players.", NamedTextColor.RED));
+            return true;
+        }
+        CoinOfTheRealmPlugin plugin = CoinOfTheRealmPlugin.getInstance();
+        if (!plugin.getConfigManager().getBagConfig().isEnabled()) {
+            sender.sendMessage(Component.text("Bags of Coins are disabled.", NamedTextColor.RED));
+            return true;
+        }
+        int bags = 1;
+        if (args.length >= 2) {
+            try {
+                bags = Integer.parseInt(args[1]);
+            } catch (NumberFormatException e) {
+                sender.sendMessage(Component.text("Invalid amount: " + args[1], NamedTextColor.RED));
+                return true;
+            }
+        }
+        if (bags < 1) {
+            sender.sendMessage(Component.text("Amount must be at least 1", NamedTextColor.RED));
+            return true;
+        }
+        if (CurrencyItems.countBags(player) < bags) {
+            sender.sendMessage(Component.text("You do not have " + bags + " bag(s).", NamedTextColor.RED));
+            return true;
+        }
+        int bagValue = plugin.getConfigManager().getBagConfig().getValue();
+        int remaining = bags;
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int slot = 0; slot < contents.length && remaining > 0; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || !CoinBagItem.isBag(item)) {
+                continue;
+            }
+            int take = Math.min(item.getAmount(), remaining);
+            int left = item.getAmount() - take;
+            if (left <= 0) {
+                player.getInventory().setItem(slot, null);
+            } else {
+                item.setAmount(left);
+            }
+            remaining -= take;
+        }
+        CurrencyItems.giveCoins(player, bags * bagValue);
+        sender.sendMessage(Component.text("Opened " + bags + " bag(s) into " + (bags * bagValue) + " coins.", NamedTextColor.GREEN));
+        return true;
+    }
+
+    /**
+     * /cotr purse [deposit|withdraw|give]
+     */
+    private boolean handlePurse(@NotNull CommandSender sender, @NotNull String[] args) {
+        CoinOfTheRealmPlugin plugin = CoinOfTheRealmPlugin.getInstance();
+        if (!plugin.getConfigManager().getPurseConfig().isEnabled()) {
+            sender.sendMessage(Component.text("Coin Purses are disabled.", NamedTextColor.RED));
+            return true;
+        }
+        if (args.length >= 2 && args[1].equalsIgnoreCase("give")) {
+            return handlePurseGive(sender, args);
+        }
+        if (!sender.hasPermission("cotr.command.purse")) {
+            sender.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("This command can only be used by players.", NamedTextColor.RED));
+            return true;
+        }
+        int slot = CurrencyItems.findPurseSlot(player);
+        if (slot < 0) {
+            sender.sendMessage(Component.text("Hold a Coin Purse, or keep one in your inventory.", NamedTextColor.RED));
+            return true;
+        }
+        ItemStack purse = player.getInventory().getItem(slot);
+        CoinPurseItem.PurseState state = CoinPurseItem.readAuthentic(purse);
+        if (state == null) {
+            sender.sendMessage(Component.text("That purse is not authentic.", NamedTextColor.RED));
+            return true;
+        }
+        int cap = plugin.getConfigManager().getPurseConfig().getCap();
+        if (args.length == 1) {
+            sender.sendMessage(Component.text("Coin Purse: " + state.amount() + " / " + cap + " coins", NamedTextColor.GOLD));
+            return true;
+        }
+        String action = args[1].toLowerCase();
+        if (args.length < 3) {
+            sender.sendMessage(Component.text("Usage: /cotr purse <deposit|withdraw> <n|all>", NamedTextColor.RED));
+            return true;
+        }
+        if (action.equals("deposit")) {
+            return depositPurse(player, slot, purse, state, args[2], cap);
+        }
+        if (action.equals("withdraw")) {
+            return withdrawPurse(player, slot, purse, state, args[2], cap);
+        }
+        sender.sendMessage(Component.text("Usage: /cotr purse <deposit|withdraw> <n|all>", NamedTextColor.RED));
+        return true;
+    }
+
+    private boolean depositPurse(Player player, int slot, ItemStack purse, CoinPurseItem.PurseState state,
+                                 String amountArg, int cap) {
+        int bagValue = CoinOfTheRealmPlugin.getInstance().getConfigManager().getBagConfig().getValue();
+        int available = CurrencyItems.countLooseCoins(player) + CurrencyItems.countBags(player) * bagValue;
+        int space = cap - state.amount();
+        int want;
+        if (amountArg.equalsIgnoreCase("all")) {
+            want = Math.min(space, available);
+        } else {
+            try {
+                want = Integer.parseInt(amountArg);
+            } catch (NumberFormatException e) {
+                player.sendMessage(Component.text("Invalid amount: " + amountArg, NamedTextColor.RED));
+                return true;
+            }
+        }
+        if (want <= 0) {
+            player.sendMessage(Component.text("Nothing to deposit.", NamedTextColor.YELLOW));
+            return true;
+        }
+        PurseMath.Result preview = PurseMath.deposit(state.amount(), want, cap);
+        int remaining = preview.moved();
+        remaining = CurrencyItems.removeLooseCoins(player, remaining);
+        if (remaining > 0) {
+            remaining = CurrencyItems.removeBagValue(player, remaining);
+        }
+        int deposited = preview.moved() - remaining;
+        PurseMath.Result result = PurseMath.deposit(state.amount(), deposited, cap);
+        CoinPurseItem.setAmount(purse, result.newAmount());
+        player.getInventory().setItem(slot, purse);
+        player.sendMessage(Component.text("Deposited " + result.moved() + " coins. Purse: "
+                + result.newAmount() + " / " + cap
+                + (preview.remainder() > 0 ? " (" + preview.remainder() + " did not fit)" : ""), NamedTextColor.GREEN));
+        return true;
+    }
+
+    private boolean withdrawPurse(Player player, int slot, ItemStack purse, CoinPurseItem.PurseState state,
+                                  String amountArg, int cap) {
+        int want;
+        if (amountArg.equalsIgnoreCase("all")) {
+            want = state.amount();
+        } else {
+            try {
+                want = Integer.parseInt(amountArg);
+            } catch (NumberFormatException e) {
+                player.sendMessage(Component.text("Invalid amount: " + amountArg, NamedTextColor.RED));
+                return true;
+            }
+        }
+        if (want <= 0) {
+            player.sendMessage(Component.text("Nothing to withdraw.", NamedTextColor.YELLOW));
+            return true;
+        }
+        PurseMath.Result result = PurseMath.withdraw(state.amount(), want, cap);
+        CoinPurseItem.setAmount(purse, result.newAmount());
+        player.getInventory().setItem(slot, purse);
+        CurrencyItems.giveCoins(player, result.moved());
+        player.sendMessage(Component.text("Withdrew " + result.moved() + " coins. Purse: "
+                + result.newAmount() + " / " + cap, NamedTextColor.GREEN));
+        return true;
+    }
+
+    private boolean handlePurseGive(@NotNull CommandSender sender, @NotNull String[] args) {
+        if (!sender.hasPermission("cotr.command.purse.give")) {
+            sender.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
+            return true;
+        }
+        Player target;
+        if (args.length >= 3) {
+            target = sender.getServer().getPlayer(args[2]);
+            if (target == null) {
+                sender.sendMessage(Component.text("Player not found: " + args[2], NamedTextColor.RED));
+                return true;
+            }
+        } else if (sender instanceof Player player) {
+            target = player;
+        } else {
+            sender.sendMessage(Component.text("Usage: /cotr purse give <player>", NamedTextColor.RED));
+            return true;
+        }
+        CurrencyItems.giveOrDrop(target, CoinPurseItem.createEmptyPurse());
+        sender.sendMessage(Component.text("Gave an empty Coin Purse to " + target.getName() + ".", NamedTextColor.GREEN));
+        return true;
+    }
+
     /**
      * Gets the BankManager instance from the plugin.
      */
@@ -1031,10 +1318,41 @@ public class CotrCommand implements CommandExecutor, TabCompleter {
             completions.add("account");
             completions.add("info");
             completions.add("reload");
+            completions.add("bag");
+            completions.add("unbag");
+            completions.add("purse");
             return filterCompletions(completions, args[0]);
         }
         
         String subcommand = args[0].toLowerCase();
+
+        if (subcommand.equals("bag") && args.length == 2) {
+            completions.add("give");
+            return filterCompletions(completions, args[1]);
+        }
+        if (subcommand.equals("bag") && args.length == 3 && args[1].equalsIgnoreCase("give")) {
+            for (Player player : sender.getServer().getOnlinePlayers()) {
+                completions.add(player.getName());
+            }
+            return filterCompletions(completions, args[2]);
+        }
+        if (subcommand.equals("purse") && args.length == 2) {
+            completions.add("deposit");
+            completions.add("withdraw");
+            completions.add("give");
+            return filterCompletions(completions, args[1]);
+        }
+        if (subcommand.equals("purse") && args.length == 3
+                && (args[1].equalsIgnoreCase("deposit") || args[1].equalsIgnoreCase("withdraw"))) {
+            completions.add("all");
+            return filterCompletions(completions, args[2]);
+        }
+        if (subcommand.equals("purse") && args.length == 3 && args[1].equalsIgnoreCase("give")) {
+            for (Player player : sender.getServer().getOnlinePlayers()) {
+                completions.add(player.getName());
+            }
+            return filterCompletions(completions, args[2]);
+        }
         
         if (subcommand.equals("account") && args.length == 2) {
             completions.add("create");

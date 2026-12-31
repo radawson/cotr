@@ -40,6 +40,9 @@ dependencies {
     compileOnly("net.thenextlvl.services:service-io:2.3.1")
     // WorldGuard is optional - used for region-based exchange tracking
     compileOnly("com.sk89q.worldguard:worldguard-bukkit:7.0.10")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 java {
@@ -76,6 +79,10 @@ tasks {
         // library-loader (CotrLoader), so it is neither bundled nor relocated here.
 
         mergeServiceFiles()
+    }
+
+    test {
+        useJUnitPlatform()
     }
 
     jar {

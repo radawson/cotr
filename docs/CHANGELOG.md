@@ -2,6 +2,14 @@
 
 All notable changes to Coin of the Realm will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Bag of Coins: fixed 64-coin denomination with its own PDC key, model, and conversion commands
+- Coin Purse: fillable container with signed PDC amounts, ledger anti-dupe checks, and fill-state icons
+- Wallet and bank counting now include bags and trusted purse contents
+- Resource pack 64x64 icons for the bag and three purse fill states
+
 ## [0.5.0]
 
 ### Added

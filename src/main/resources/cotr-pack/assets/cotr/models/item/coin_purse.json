@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "cotr:item/coin_purse"
+  },
+  "gui_light": "front"
+}

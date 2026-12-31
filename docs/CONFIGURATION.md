@@ -133,6 +133,42 @@ Legacy method for specifying custom item models. Use `coin.model` instead.
 - The plugin will use `coin.model` if specified, otherwise falls back to CustomModelData
 - CustomModelData requires matching values in your resource pack's item model JSON
 
+## Bag of Coins and Coin Purse
+
+These settings live in `coin.yml`.
+
+### `bag.value`
+
+**Type**: Integer  
+**Default**: `64`
+
+Coins represented by one Bag of Coins. Shopkeepers `high-currency-value` should match this number.
+
+### `bag.model`
+
+**Default**: `"cotr:coin_bag"`
+
+Loads `assets/cotr/items/coin_bag.json` from the resource pack.
+
+### `purse.cap`
+
+**Type**: Integer  
+**Default**: `4096`
+
+Maximum coins a Coin Purse can hold.
+
+### `purse.model`
+
+**Default**: `"cotr:coin_purse"`
+
+Loads `assets/cotr/items/coin_purse.json`. The plugin writes `custom_model_data` `0`, `1`, or `2` so the pack can show empty, partly full, and full icons.
+
+### `purse.recipe-enabled`
+
+**Default**: `true`
+
+Registers a shapeless recipe of leather plus a gold nugget. Coins, bags, and purses cannot be used as ingredients.
+
 ## Banking Configuration
 
 The `banking` section controls the banking system integration with ServiceIO.

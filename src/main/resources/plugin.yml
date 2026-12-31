@@ -15,7 +15,7 @@ softdepend:
 commands:
   cotr:
     description: Coin of the Realm command
-    usage: /<command> <drop|give|deposit|withdraw|balance|rate|request|account|info|reload> [arguments]
+    usage: /<command> <drop|give|deposit|withdraw|balance|rate|request|account|bag|unbag|purse|info|reload> [arguments]
     aliases: [coin, coins]
     permission: cotr.command.use
     permission-message: You do not have permission to use this command.
@@ -42,6 +42,11 @@ permissions:
       cotr.command.account.manage: true
       cotr.command.info: true
       cotr.command.reload: true
+      cotr.command.bag: true
+      cotr.command.unbag: true
+      cotr.command.purse: true
+      cotr.command.bag.give: true
+      cotr.command.purse.give: true
   cotr.command.use:
     description: Use the /cotr command
     default: op
@@ -77,4 +82,19 @@ permissions:
     default: op
   cotr.command.reload:
     description: Use /cotr reload command (admin)
+    default: op
+  cotr.command.bag:
+    description: Convert coins into Bags of Coins
+    default: true
+  cotr.command.unbag:
+    description: Convert Bags of Coins back into coins
+    default: true
+  cotr.command.purse:
+    description: Inspect, fill, and empty a Coin Purse
+    default: true
+  cotr.command.bag.give:
+    description: Admin give Bags of Coins
+    default: op
+  cotr.command.purse.give:
+    description: Admin give an empty Coin Purse
     default: op
