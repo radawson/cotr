@@ -57,6 +57,10 @@ LEATHER_HI = (184, 128, 68, 255)
 CORD = (214, 168, 64, 255)
 CORD_HI = (246, 214, 112, 255)
 CORD_DARK = (150, 104, 28, 255)
+# Dark cavity behind coins sitting in an open mouth.
+INTERIOR = (48, 28, 12, 255)
+INTERIOR_DEEP = (28, 16, 8, 255)
+INTERIOR_LIP = (86, 52, 22, 255)
 
 
 def new_canvas() -> Image.Image:
@@ -141,7 +145,7 @@ def draw_mini_coin(px, cx: float, cy: float, radius: float, emblem: bool = True)
 
 
 def draw_coin_edge(px, cx: float, cy: float, width: float, height: float) -> None:
-    """A coin seen nearly edge-on, used for rims peeking from a purse mouth."""
+    """A coin seen nearly edge-on, used for rims peeking from an open mouth."""
     for y in range(int(cy - height), int(cy + height + 1)):
         for x in range(int(cx - width), int(cx + width + 1)):
             nx = (x + 0.5 - cx) / width
@@ -153,6 +157,29 @@ def draw_coin_edge(px, cx: float, cy: float, width: float, height: float) -> Non
                 put(px, x, y, OUTLINE if light < 0.1 else RIM_DARK)
             else:
                 put(px, x, y, shade_gold(light, rim=True))
+
+
+def draw_tilted_coin(px, cx: float, cy: float, rx: float, ry: float, emblem: bool = False) -> None:
+    """A coin tipped toward the viewer, so the face reads as an ellipse."""
+    for y in range(int(cy - ry - 1), int(cy + ry + 2)):
+        for x in range(int(cx - rx - 1), int(cx + rx + 2)):
+            nx = (x + 0.5 - cx) / rx
+            ny = (y + 0.5 - cy) / ry
+            dist = math.hypot(nx, ny)
+            if dist > 1.0:
+                continue
+            light = light_amount(x + 0.5, y + 0.5, cx, cy, max(rx, ry))
+            if dist > 0.78:
+                color = OUTLINE if light < 0.12 else shade_gold(light, rim=True)
+            else:
+                color = shade_gold(light, rim=False)
+            put(px, x, y, color)
+    if emblem and rx >= 4.5 and ry >= 3.2:
+        ix, iy = int(round(cx)), int(round(cy))
+        put(px, ix - 1, iy, INK)
+        put(px, ix, iy, INK)
+        put(px, ix + 1, iy, INK)
+        put(px, ix, iy - 1, CROWN_HI)
 
 
 def fill_sack_body(px, leather: bool, cx: float, cy: float, rx: float, ry: float,
@@ -246,25 +273,181 @@ def draw_emblem(px, cx: int, cy: int) -> None:
         put(px, cx + x, cy + 2, FIELD_MID)
 
 
+def in_ellipse(x: int, y: int, cx: float, cy: float, rx: float, ry: float) -> bool:
+    dx = (x + 0.5 - cx) / rx
+    dy = (y + 0.5 - cy) / ry
+    return dx * dx + dy * dy <= 1.0
+
+
+def shade_open_body(px, mask, leather: bool, cx: float, cy: float, rx: float, ry: float) -> None:
+    """Fill a body mask with top-left cloth or leather shading and a dark outline."""
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if not mask[y][x]:
+                continue
+            edge = False
+            for oy in (-1, 0, 1):
+                for ox in (-1, 0, 1):
+                    nx, ny = x + ox, y + oy
+                    if not (0 <= nx < SIZE and 0 <= ny < SIZE) or not mask[ny][nx]:
+                        edge = True
+            light = light_amount(x + 0.5, y + 0.5, cx, cy, max(rx, ry))
+            dx = (x + 0.5 - cx) / rx
+            dy = (y + 0.5 - cy) / ry
+            light -= 0.18 * (dx * dx + dy * dy)
+            if edge:
+                put(px, x, y, OUTLINE)
+            else:
+                color = shade_cloth(light, leather)
+                if not leather and (x + y) % 5 == 0 and color == BURLAP_MID:
+                    color = BURLAP_DARK
+                put(px, x, y, color)
+
+
+def draw_loose_drawstring(px, cx: int, y: int, half_width: int) -> None:
+    """Gold cord left loose under an open lip, sagging instead of cinched."""
+    for x in range(cx - half_width, cx + half_width + 1):
+        # Sag toward the middle so the cord reads as untied.
+        sag = 2 if abs(x - cx) <= 3 else (1 if abs(x - cx) <= half_width - 3 else 0)
+        put(px, x, y + sag, CORD_DARK)
+        put(px, x, y + 1 + sag, CORD_HI if x < cx else CORD)
+        put(px, x, y + 2 + sag, CORD)
+    # Loose ends hanging from each side of the lip.
+    for i in range(7):
+        put(px, cx - half_width, y + 2 + i, CORD_DARK)
+        put(px, cx - half_width + 1, y + 2 + i, CORD_HI if i < 2 else CORD)
+        put(px, cx + half_width - 1, y + 2 + i, CORD)
+        put(px, cx + half_width, y + 2 + i, CORD_DARK)
+
+
+def draw_open_mouth(
+    px,
+    leather: bool,
+    body_cx: float,
+    body_cy: float,
+    body_rx: float,
+    body_ry: float,
+    mouth_cx: float,
+    mouth_cy: float,
+    mouth_rx: float,
+    mouth_ry: float,
+    coins,
+) -> None:
+    """
+    Open sack or pouch: flared mouth, dark interior, coins behind the front lip.
+
+    The body is cut off at the mouth so the top stays open. Coins are drawn
+    after the cavity and before the front lip, so the lip hides their lower
+    edges the way a real bag rim would.
+    """
+    lip_outer_rx = mouth_rx + 1.8
+    lip_outer_ry = mouth_ry + 2.2
+    lip_inner_rx = mouth_rx - 0.6
+    lip_inner_ry = max(mouth_ry - 1.1, 2.4)
+
+    body = [[False] * SIZE for _ in range(SIZE)]
+    cavity = [[False] * SIZE for _ in range(SIZE)]
+    front_lip = [[False] * SIZE for _ in range(SIZE)]
+    back_lip = [[False] * SIZE for _ in range(SIZE)]
+
+    for y in range(SIZE):
+        for x in range(SIZE):
+            in_body = in_ellipse(x, y, body_cx, body_cy, body_rx, body_ry)
+            # Body starts just under the mouth so the top stays open and wide.
+            if in_body and y + 0.5 >= mouth_cy + 1:
+                body[y][x] = True
+            in_outer = in_ellipse(x, y, mouth_cx, mouth_cy, lip_outer_rx, lip_outer_ry)
+            in_inner = in_ellipse(x, y, mouth_cx, mouth_cy, lip_inner_rx, lip_inner_ry)
+            if in_outer and not in_inner:
+                if y + 0.5 >= mouth_cy - 0.4:
+                    front_lip[y][x] = True
+                else:
+                    back_lip[y][x] = True
+            # Cavity is the open ellipse, including the space coins sit in.
+            if in_ellipse(x, y, mouth_cx, mouth_cy, lip_inner_rx, lip_inner_ry + 0.4):
+                cavity[y][x] = True
+            # Flared cheeks connect the wide lip to the sack.
+            if in_outer and y + 0.5 >= mouth_cy - 1 and y + 0.5 <= mouth_cy + lip_outer_ry:
+                body[y][x] = True
+
+    silhouette = [
+        [body[y][x] or back_lip[y][x] or front_lip[y][x] for x in range(SIZE)]
+        for y in range(SIZE)
+    ]
+    shade_open_body(px, silhouette, leather, body_cx, body_cy, body_rx, body_ry)
+
+    # Dark interior behind the coins, deeper at the back of the mouth.
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if not cavity[y][x]:
+                continue
+            depth = (y + 0.5 - (mouth_cy - lip_inner_ry)) / max(lip_inner_ry * 2.0, 1.0)
+            put(px, x, y, INTERIOR_DEEP if depth < 0.4 else INTERIOR)
+
+    def paint_lip(mask, front: bool) -> None:
+        for y in range(SIZE):
+            for x in range(SIZE):
+                if not mask[y][x]:
+                    continue
+                light = light_amount(x + 0.5, y + 0.5, mouth_cx, mouth_cy, lip_outer_rx)
+                if front:
+                    # Front lip is the near rim: lighter on the top edge, shaded below.
+                    color = shade_cloth(light + 0.18, leather)
+                    if y + 0.5 > mouth_cy + lip_outer_ry - 1.6:
+                        color = shade_cloth(light - 0.2, leather)
+                else:
+                    color = shade_cloth(light - 0.16, leather)
+                put(px, x, y, color)
+                # Outline the outer rim and the inner lip edge.
+                for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    nx, ny = x + ox, y + oy
+                    outside = not (0 <= nx < SIZE and 0 <= ny < SIZE) or not (
+                        silhouette[ny][nx] or cavity[ny][nx]
+                    )
+                    inner = 0 <= nx < SIZE and 0 <= ny < SIZE and cavity[ny][nx]
+                    if outside or (front and inner and oy == -1):
+                        put(px, x, y, OUTLINE)
+                        break
+
+    paint_lip(back_lip, front=False)
+    coins(px)
+    paint_lip(front_lip, front=True)
+
+
 def draw_bag() -> Image.Image:
     img = new_canvas()
     px = img.load()
-    fill_sack_body(px, leather=False, cx=32, cy=40, rx=18, ry=17, neck_y=26, neck_rx=9)
 
-    # Side stitching
-    draw_stitches(px, [(18, y) for y in range(32, 52, 2)])
-    draw_stitches(px, [(45, y) for y in range(32, 52, 2)])
-    draw_stitches(px, [(x, 52) for x in range(22, 43, 2)])
+    def coins(px) -> None:
+        # Coins sit in the opening. Lower coins are drawn last so the front
+        # lip can cover their bottoms and leave a modest mound above the rim.
+        draw_coin_edge(px, 23, 27, 5.2, 1.9)
+        draw_tilted_coin(px, 29, 25, 5.8, 4.0, emblem=True)
+        draw_mini_coin(px, 36, 23, 6.0, emblem=True)
+        draw_tilted_coin(px, 42, 26, 5.2, 3.6, emblem=False)
+        draw_coin_edge(px, 26, 30, 4.8, 1.8)
+        draw_mini_coin(px, 33, 28, 5.6, emblem=True)
+        draw_tilted_coin(px, 39, 30, 5.0, 3.4, emblem=False)
 
-    draw_emblem(px, 32, 40)
-    draw_drawstring(px, 32, 24, 8, tails=True)
+    draw_open_mouth(
+        px,
+        leather=False,
+        body_cx=32,
+        body_cy=43,
+        body_rx=19,
+        body_ry=15,
+        mouth_cx=32,
+        mouth_cy=26,
+        mouth_rx=15,
+        mouth_ry=7,
+        coins=coins,
+    )
 
-    # Coins spilling from the mouth, back to front.
-    draw_mini_coin(px, 24, 18, 6.2, emblem=True)
-    draw_mini_coin(px, 40, 17, 6.4, emblem=True)
-    draw_mini_coin(px, 32, 14, 7.0, emblem=True)
-    draw_mini_coin(px, 27, 21, 5.4, emblem=False)
-    draw_mini_coin(px, 37, 21, 5.6, emblem=False)
+    draw_stitches(px, [(17, y) for y in range(36, 52, 2)])
+    draw_stitches(px, [(46, y) for y in range(36, 52, 2)])
+    draw_stitches(px, [(x, 53) for x in range(22, 43, 2)])
+    draw_emblem(px, 32, 43)
+    draw_loose_drawstring(px, 32, 34, 13)
     return img
 
 
@@ -272,22 +455,57 @@ def draw_purse(fill: str) -> Image.Image:
     img = new_canvas()
     px = img.load()
     if fill == "empty":
+        # Empty purses stay cinched; only filled purses open at the mouth.
         fill_sack_body(px, leather=True, cx=32, cy=40, rx=13, ry=14, neck_y=28, neck_rx=7)
         draw_drawstring(px, 32, 26, 6, tails=True)
-    elif fill == "partial":
-        fill_sack_body(px, leather=True, cx=32, cy=41, rx=15, ry=15, neck_y=28, neck_rx=8)
-        draw_coin_edge(px, 26, 24, 4.6, 2.0)
-        draw_coin_edge(px, 38, 24, 4.6, 2.0)
-        draw_mini_coin(px, 32, 20, 5.0, emblem=True)
-        draw_drawstring(px, 32, 26, 7, tails=True)
-    else:
-        fill_sack_body(px, leather=True, cx=32, cy=42, rx=17, ry=16, neck_y=29, neck_rx=9)
-        draw_mini_coin(px, 24, 22, 5.4, emblem=True)
-        draw_mini_coin(px, 40, 21, 5.6, emblem=True)
-        draw_mini_coin(px, 32, 17, 6.2, emblem=True)
-        draw_mini_coin(px, 28, 24, 4.8, emblem=False)
-        draw_mini_coin(px, 36, 24, 4.8, emblem=False)
-        draw_drawstring(px, 32, 27, 8, tails=True)
+        return img
+
+    if fill == "partial":
+        def coins(px) -> None:
+            # A few coins just visible at the rim, mostly behind the front lip.
+            draw_coin_edge(px, 26, 28, 5.0, 2.0)
+            draw_tilted_coin(px, 33, 27, 5.2, 3.4, emblem=True)
+            draw_coin_edge(px, 39, 28, 4.6, 1.9)
+
+        draw_open_mouth(
+            px,
+            leather=True,
+            body_cx=32,
+            body_cy=43,
+            body_rx=15,
+            body_ry=13,
+            mouth_cx=32,
+            mouth_cy=28,
+            mouth_rx=12,
+            mouth_ry=6,
+            coins=coins,
+        )
+        draw_loose_drawstring(px, 32, 34, 10)
+        return img
+
+    def coins(px) -> None:
+        # Modest mound inside the open purse. Front coins drop behind the lip.
+        draw_coin_edge(px, 25, 28, 4.6, 1.8)
+        draw_tilted_coin(px, 30, 26, 5.2, 3.5, emblem=True)
+        draw_mini_coin(px, 36, 24, 5.4, emblem=True)
+        draw_tilted_coin(px, 41, 27, 4.6, 3.2, emblem=False)
+        draw_coin_edge(px, 28, 30, 4.4, 1.7)
+        draw_mini_coin(px, 34, 29, 5.0, emblem=False)
+
+    draw_open_mouth(
+        px,
+        leather=True,
+        body_cx=32,
+        body_cy=44,
+        body_rx=16,
+        body_ry=13,
+        mouth_cx=32,
+        mouth_cy=28,
+        mouth_rx=13,
+        mouth_ry=6.5,
+        coins=coins,
+    )
+    draw_loose_drawstring(px, 32, 35, 11)
     return img
 
 
