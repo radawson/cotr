@@ -70,3 +70,31 @@ attribute-modifiers:
     #   amount: 1.0
     #   operation: "add_value"  # Options: add_value, add_multiplied_base, add_multiplied_total
     #   slot: "mainhand"  # Options: mainhand, offhand, head, chest, legs, feet
+
+# Bag of Coins: a fixed denomination worth bag.value coins (default 64).
+# Bags are deterministic so they can be pasted into Shopkeepers high-currency-item.
+bag:
+  enabled: true
+  material: "minecraft:gold_nugget"
+  display-name: "Bag of Coins"
+  lore:
+    - "Worth 64 coins"
+  model: "cotr:coin_bag"
+  value: 64
+  max-stack-size: 64
+
+# Coin Purse: a fillable container. Not accepted as shop currency.
+# Lore placeholders: {amount} and {cap}. custom_model_data 0/1/2 selects
+# empty, partly full, and full icons in the resource pack.
+purse:
+  enabled: true
+  material: "minecraft:leather"
+  display-name: "Coin Purse"
+  lore:
+    - "Holds up to {cap} coins"
+    - "Contains: {amount} / {cap}"
+  model: "cotr:coin_purse"
+  cap: 4096
+  recipe-enabled: true
+  recipe-base: "minecraft:leather"
+  recipe-token: "minecraft:gold_nugget"

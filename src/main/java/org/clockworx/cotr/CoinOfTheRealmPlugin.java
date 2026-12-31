@@ -49,6 +49,24 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
      * Note: This is just the key part - the namespace is automatically the plugin name.
      */
     public static final String COIN_NBT_KEY = "coin";
+
+    /** PDC key for Bag of Coins. Stored as byte 1. */
+    public static final String COIN_BAG_NBT_KEY = "coin_bag";
+
+    /** PDC key that marks a Coin Purse. Stored as byte 1. */
+    public static final String PURSE_NBT_KEY = "purse";
+
+    /** PDC key for the coins stored in a purse. */
+    public static final String PURSE_AMOUNT_NBT_KEY = "purse_amount";
+
+    /** PDC key for the unique purse id. */
+    public static final String PURSE_ID_NBT_KEY = "purse_id";
+
+    /** PDC key for the purse mutation nonce. */
+    public static final String PURSE_NONCE_NBT_KEY = "purse_nonce";
+
+    /** PDC key for the purse HMAC signature. */
+    public static final String PURSE_SIG_NBT_KEY = "purse_sig";
     
     private static CoinOfTheRealmPlugin instance;
     
@@ -62,6 +80,7 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
     private WorldGuardRegionResolver regionResolver;
     private EmeraldTracker emeraldTracker;
     private BankExchangeService bankExchangeService;
+    private org.clockworx.cotr.item.PurseLedger purseLedger;
     
     @Override
     public void onEnable() {
@@ -107,8 +126,14 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
         dataPackManager = new DataPackManager(this);
         installDataPack();
         
+        // Purse ledger and HMAC secret must exist before purses are created.
+        purseLedger = new org.clockworx.cotr.item.PurseLedger(this);
+        purseLedger.load();
+        org.clockworx.cotr.item.PurseRecipe.register(this);
+
         // Register event listeners
         getServer().getPluginManager().registerEvents(new CoinListener(), this);
+        getServer().getPluginManager().registerEvents(new org.clockworx.cotr.listener.CurrencyListener(), this);
         if (emeraldTracker != null) {
             getServer().getPluginManager().registerEvents(new EmeraldTrackingListener(emeraldTracker), this);
         }
@@ -264,7 +289,7 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
         };
         
         cotrCommand.setDescription("Coin of the Realm command");
-        cotrCommand.setUsage("/<command> <drop|give|deposit|withdraw|balance|rate|request|account|info> [arguments]");
+        cotrCommand.setUsage("/<command> <drop|give|deposit|withdraw|balance|rate|request|account|bag|unbag|purse|info> [arguments]");
         cotrCommand.setAliases(java.util.Arrays.asList("coin", "coins"));
         cotrCommand.setPermission("cotr.command.use");
         
@@ -277,6 +302,11 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
     
     @Override
     public void onDisable() {
+        org.clockworx.cotr.item.PurseRecipe.unregister(this);
+        if (purseLedger != null) {
+            purseLedger.save();
+        }
+
         // Save account memberships
         if (membershipManager != null) {
             membershipManager.save();
@@ -399,6 +429,23 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
     @Nullable
     public BankExchangeService getBankExchangeService() {
         return bankExchangeService;
+    }
+
+    /**
+     * Gets the purse ledger used to authenticate Coin Purse amounts.
+     *
+     * @return the ledger, or null if the plugin is not enabled
+     */
+    @Nullable
+    public org.clockworx.cotr.item.PurseLedger getPurseLedger() {
+        return purseLedger;
+    }
+
+    /**
+     * Re-registers the purse recipe after a config reload.
+     */
+    public void reloadCurrencyFeatures() {
+        org.clockworx.cotr.item.PurseRecipe.register(this);
     }
     
     /**

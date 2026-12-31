@@ -117,19 +117,16 @@ if (amount > 0) {
 
 ### Counting Coins in Inventory
 
-Example utility method for counting all coins in a player's inventory:
+Wallet totals must include bags (64 coins each by default) and trusted purse contents. Plain gold nuggets never count.
 
 ```java
-public int countPlayerCoins(Player player) {
-    int total = 0;
-    for (ItemStack item : player.getInventory().getContents()) {
-        if (item != null && CoinItem.isCoin(item)) {
-            total += CoinItem.getCoinAmount(item);
-        }
-    }
-    return total;
-}
+import org.clockworx.cotr.item.CurrencyItems;
+
+int total = CurrencyItems.countPhysicalCoins(player);
+int stackValue = CurrencyItems.getCoinValue(itemStack);
 ```
+
+`CoinItem.isCoin` still matches only the base coin. Use `CoinBagItem.isBag` and `CoinPurseItem.isPurse` for the new items.
 
 ## Banking API
 

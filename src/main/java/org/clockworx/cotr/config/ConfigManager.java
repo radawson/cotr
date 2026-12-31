@@ -36,6 +36,8 @@ public class ConfigManager {
     private FileConfiguration bankConfig;
     private FileConfiguration dropsConfig;
     private CoinConfig coinConfigObject;
+    private BagConfig bagConfigObject;
+    private PurseConfig purseConfigObject;
     private BankConfig bankConfigObject;
     private DropsConfig dropsConfigObject;
     private boolean debugEnabled;
@@ -347,6 +349,82 @@ public class ConfigManager {
                                          attributeModifiersEnabled, attributeModifiers);
         
         plugin.getLogger().info("Coin configuration loaded: " + itemKey + " (fallback: " + fallbackItemKey + ")");
+        loadBagAndPurseConfig();
+    }
+
+    /**
+     * Loads Bag of Coins and Coin Purse settings from coin.yml.
+     * Missing keys keep the defaults so existing coin.yml files stay valid.
+     */
+    private void loadBagAndPurseConfig() {
+        boolean bagEnabled = coinConfig.getBoolean("bag.enabled", true);
+        Material bagMaterial = parseMaterial(coinConfig.getString("bag.material", "minecraft:gold_nugget"), Material.GOLD_NUGGET);
+        String bagName = coinConfig.getString("bag.display-name", "Bag of Coins");
+        List<String> bagLore = coinConfig.getStringList("bag.lore");
+        if (bagLore.isEmpty()) {
+            bagLore = new ArrayList<>();
+            bagLore.add("Worth 64 coins");
+        }
+        int bagValue = coinConfig.getInt("bag.value", 64);
+        if (bagValue < 1) {
+            plugin.getLogger().warning("Invalid bag.value: " + bagValue + ". Using default: 64");
+            bagValue = 64;
+        }
+        int bagStack = coinConfig.getInt("bag.max-stack-size", 64);
+        if (bagStack < 1 || bagStack > 64) {
+            plugin.getLogger().warning("Invalid bag.max-stack-size: " + bagStack + ". Using default: 64");
+            bagStack = 64;
+        }
+        String[] bagModel = splitModel(coinConfig.getString("bag.model", "cotr:coin_bag"));
+        bagConfigObject = new BagConfig(bagEnabled, bagMaterial, bagName, bagLore,
+                bagModel[0], bagModel[1], bagValue, bagStack);
+
+        boolean purseEnabled = coinConfig.getBoolean("purse.enabled", true);
+        Material purseMaterial = parseMaterial(coinConfig.getString("purse.material", "minecraft:leather"), Material.LEATHER);
+        String purseName = coinConfig.getString("purse.display-name", "Coin Purse");
+        List<String> purseLore = coinConfig.getStringList("purse.lore");
+        if (purseLore.isEmpty()) {
+            purseLore = new ArrayList<>();
+            purseLore.add("Holds up to {cap} coins");
+            purseLore.add("Contains: {amount} / {cap}");
+        }
+        int purseCap = coinConfig.getInt("purse.cap", 4096);
+        if (purseCap < 1) {
+            plugin.getLogger().warning("Invalid purse.cap: " + purseCap + ". Using default: 4096");
+            purseCap = 4096;
+        }
+        boolean recipeEnabled = coinConfig.getBoolean("purse.recipe-enabled", true);
+        Material recipeBase = parseMaterial(coinConfig.getString("purse.recipe-base", "minecraft:leather"), Material.LEATHER);
+        Material recipeToken = parseMaterial(coinConfig.getString("purse.recipe-token", "minecraft:gold_nugget"), Material.GOLD_NUGGET);
+        String[] purseModel = splitModel(coinConfig.getString("purse.model", "cotr:coin_purse"));
+        purseConfigObject = new PurseConfig(purseEnabled, purseMaterial, purseName, purseLore,
+                purseModel[0], purseModel[1], purseCap, recipeEnabled, recipeBase, recipeToken);
+
+        plugin.getLogger().info("Bag of Coins enabled: " + bagEnabled + " (value " + bagValue + ")");
+        plugin.getLogger().info("Coin Purse enabled: " + purseEnabled + " (cap " + purseCap + ")");
+    }
+
+    private Material parseMaterial(String key, Material fallback) {
+        if (key == null || key.isBlank()) {
+            return fallback;
+        }
+        try {
+            String materialName = key.contains(":") ? key.split(":", 2)[1] : key;
+            return Material.valueOf(materialName.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("Invalid material '" + key + "'. Using " + fallback);
+            return fallback;
+        }
+    }
+
+    private String[] splitModel(String modelString) {
+        if (modelString != null && modelString.contains(":")) {
+            String[] parts = modelString.split(":", 2);
+            if (parts.length == 2 && !parts[0].isEmpty() && !parts[1].isEmpty()) {
+                return parts;
+            }
+        }
+        return new String[] {null, null};
     }
     
     /**
@@ -655,6 +733,26 @@ public class ConfigManager {
     @NotNull
     public CoinConfig getCoinConfig() {
         return coinConfigObject;
+    }
+
+    /**
+     * Gets the Bag of Coins configuration.
+     *
+     * @return the bag config
+     */
+    @NotNull
+    public BagConfig getBagConfig() {
+        return bagConfigObject;
+    }
+
+    /**
+     * Gets the Coin Purse configuration.
+     *
+     * @return the purse config
+     */
+    @NotNull
+    public PurseConfig getPurseConfig() {
+        return purseConfigObject;
     }
     
     /**

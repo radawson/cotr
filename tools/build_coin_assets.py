@@ -574,8 +574,18 @@ def rebuild_zip() -> str:
     files = [
         PACK_DIR / "pack.mcmeta",
         PACK_DIR / "assets/cotr/items/coin.json",
+        PACK_DIR / "assets/cotr/items/coin_bag.json",
+        PACK_DIR / "assets/cotr/items/coin_purse.json",
         PACK_DIR / "assets/cotr/models/item/coin.json",
+        PACK_DIR / "assets/cotr/models/item/coin_bag.json",
+        PACK_DIR / "assets/cotr/models/item/coin_purse.json",
+        PACK_DIR / "assets/cotr/models/item/coin_purse_partial.json",
+        PACK_DIR / "assets/cotr/models/item/coin_purse_full.json",
         PACK_DIR / "assets/cotr/textures/item/coin.png",
+        PACK_DIR / "assets/cotr/textures/item/coin_bag.png",
+        PACK_DIR / "assets/cotr/textures/item/coin_purse.png",
+        PACK_DIR / "assets/cotr/textures/item/coin_purse_partial.png",
+        PACK_DIR / "assets/cotr/textures/item/coin_purse_full.png",
     ]
     with zipfile.ZipFile(ZIP_PATH, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for path in files:
@@ -653,6 +663,16 @@ def validate_pack() -> None:
         "assets/cotr/items/coin.json",
         "assets/cotr/models/item/coin.json",
         "assets/cotr/textures/item/coin.png",
+        "assets/cotr/items/coin_bag.json",
+        "assets/cotr/items/coin_purse.json",
+        "assets/cotr/models/item/coin_bag.json",
+        "assets/cotr/models/item/coin_purse.json",
+        "assets/cotr/models/item/coin_purse_partial.json",
+        "assets/cotr/models/item/coin_purse_full.json",
+        "assets/cotr/textures/item/coin_bag.png",
+        "assets/cotr/textures/item/coin_purse.png",
+        "assets/cotr/textures/item/coin_purse_partial.png",
+        "assets/cotr/textures/item/coin_purse_full.png",
     }
     missing = needed - names
     if missing:

@@ -50,6 +50,11 @@ A flexible, easy-to-use currency system plugin for Minecraft servers that provid
 ### Physical Coin Operations
 - `/cotr drop <amount>` - Drop coins at your location
 - `/cotr give <player> <amount>` - Give physical coins to a player
+- `/cotr bag [n]` - Convert `64*n` coins into `n` Bags of Coins
+- `/cotr unbag [n]` - Convert `n` bags back into coins
+- `/cotr purse` - Show the held Coin Purse contents
+- `/cotr purse deposit <n|all>` - Put coins and bags into a purse
+- `/cotr purse withdraw <n|all>` - Take coins out of a purse
 
 ### Banking Operations (requires ServiceIO)
 - `/cotr deposit [account] <amount>` - Deposit coins from inventory to bank account
@@ -68,6 +73,9 @@ A flexible, easy-to-use currency system plugin for Minecraft servers that provid
 
 ### Admin Commands
 - `/cotr info` - View plugin information and statistics
+- `/cotr bag give <player> [n]` - Give Bags of Coins
+- `/cotr purse give [player]` - Give an empty Coin Purse
+- `/cotr reload` - Reload configuration
 
 **Aliases**: `/coin`, `/coins`
 
@@ -86,8 +94,16 @@ A flexible, easy-to-use currency system plugin for Minecraft servers that provid
 - `cotr.command.account` - Use `/cotr account` commands (default: true)
 - `cotr.command.account.manage` - Manage account memberships (default: true)
 
+### Currency Permissions
+- `cotr.command.bag` - Use `/cotr bag` (default: true)
+- `cotr.command.unbag` - Use `/cotr unbag` (default: true)
+- `cotr.command.purse` - Use `/cotr purse` (default: true)
+
 ### Admin Permissions
 - `cotr.command.info` - Use `/cotr info` command (default: op)
+- `cotr.command.reload` - Use `/cotr reload` command (default: op)
+- `cotr.command.bag.give` - Use `/cotr bag give` (default: op)
+- `cotr.command.purse.give` - Use `/cotr purse give` (default: op)
 
 **Permission Groups**:
 - `cotr.*` - All permissions (default: op)
@@ -95,7 +111,31 @@ A flexible, easy-to-use currency system plugin for Minecraft servers that provid
 
 ## Integration
 
-This plugin is designed to be easily integrated with economy plugins. The currency items are identified using NBT data (`cotr:coin`), making them easy to detect and count programmatically.
+This plugin is designed to be easily integrated with economy plugins. The currency items are identified using NBT data (`coinoftherealm:coin`), making them easy to detect and count programmatically.
+
+### Higher denominations
+
+A trade can only take two stacks of 64 coins, so prices above 128 need a larger unit.
+
+- **Bag of Coins** (`coinoftherealm:coin_bag` = `1b`) is worth exactly 64 coins and stacks to 64. Bank deposits, wallet totals, and `CurrencyItems.countPhysicalCoins` count each bag as 64 coins. Bags are deterministic so they can be used as Shopkeepers `high-currency-item`.
+- **Coin Purse** stores 0 to 4096 coins in PDC. It is not shop currency because its value changes, but a trusted purse counts toward the player's physical-coin total.
+
+Shopkeepers high currency:
+
+```yaml
+high-currency-item:
+  id: 'minecraft:gold_nugget'
+  components:
+    minecraft:custom_name: '{color:"gold",italic:0b,text:"Bag of Coins"}'
+    minecraft:lore: '[{color:"gray",italic:0b,text:"Worth 64 coins"}]'
+    minecraft:item_model: '"cotr:coin_bag"'
+    minecraft:custom_data: '{PublicBukkitValues:{"coinoftherealm:coin_bag":1b}}'
+    minecraft:max_stack_size: 64
+    minecraft:unbreakable: '{}'
+high-currency-value: 64
+```
+
+Hold a bag from `/cotr bag give` and run `/shopkeepers yaml` if your Shopkeepers version wants a slightly different component encoding. The bag item is created with the same components every time.
 
 ### ServiceIO Integration
 
