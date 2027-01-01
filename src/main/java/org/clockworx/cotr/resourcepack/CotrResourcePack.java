@@ -105,4 +105,24 @@ public final class CotrResourcePack {
         }
         return true;
     }
+
+    /**
+     * Whether the Adventure request should mark the COTR pack as required.
+     *
+     * Always {@code false}. The previous {@code setResourcePack} path sent an
+     * optional pack. Decline handling stayed on the server: retries, and
+     * {@code kick-on-decline} when {@code prompt} is false. A required pack
+     * makes vanilla clients disconnect on decline, which skips those retries
+     * and the optional kick.
+     *
+     * {@code prompt} still controls whether a prompt component is shown.
+     * {@code kickOnDecline} still controls the server-side kick after a decline.
+     *
+     * @param prompt         {@code resource-pack.prompt}
+     * @param kickOnDecline  {@code resource-pack.kick-on-decline}
+     * @return false so the client stays connected after a decline
+     */
+    public static boolean sendAsRequired(boolean prompt, boolean kickOnDecline) {
+        return false;
+    }
 }

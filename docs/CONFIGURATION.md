@@ -194,7 +194,7 @@ SHA-1 of the ZIP. Leave empty to skip verification. After changing the URL or ha
 **Type**: Boolean  
 **Default**: `true`
 
-When `true`, players are prompted and the pack is optional. When `false`, the pack is required.
+When `true`, players see a prompt. When `false`, the pack is applied without that prompt. The Adventure request stays optional either way, so a decline still reaches the plugin. Retries and `kick-on-decline` then run as configured.
 
 ### `resource-pack.max-retries`
 
@@ -208,7 +208,7 @@ Retry count after the player declines the COTR pack or the download fails. Statu
 **Type**: Boolean  
 **Default**: `false`
 
-Kicks a player who declines a mandatory pack (`prompt: false`).
+Kicks a player who declines when `prompt` is `false`. The client is not sent a required pack, so vanilla does not disconnect on decline before this kick or the retry loop can run.
 
 ### `resource-pack.retry-delay`
 

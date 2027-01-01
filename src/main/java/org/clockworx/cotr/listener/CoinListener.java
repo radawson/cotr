@@ -10,8 +10,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerResourcePackStatusEvent;
+import org.bukkit.scheduler.BukkitTask;
 import org.clockworx.cotr.CoinOfTheRealmPlugin;
 import org.clockworx.cotr.resourcepack.CotrResourcePack;
+import org.clockworx.cotr.resourcepack.PackSendTracker;
 import org.jetbrains.annotations.Nullable;
 
 import java.net.URI;
@@ -44,6 +46,9 @@ public class CoinListener implements Listener {
     private final Map<UUID, Long> lastRetryTimes = new HashMap<>();
     // Track players who have successfully loaded the resource pack
     private final Map<UUID, Boolean> packLoaded = new HashMap<>();
+    // Delayed join/retry sends, cancelled or invalidated on reload
+    private final Map<UUID, BukkitTask> pendingPackTasks = new HashMap<>();
+    private final PackSendTracker packSendTracker = new PackSendTracker();
 
     /**
      * Handles when a player joins the server.
@@ -61,8 +66,10 @@ public class CoinListener implements Listener {
 
         plugin.debug("CoinListener.onPlayerJoin() - player={}", player.getName());
 
-        // Reset retry tracking for this player
-        clearPlayerTracking(player.getUniqueId());
+        // Reset retry tracking and cancel any leftover send from a previous session
+        UUID joinId = player.getUniqueId();
+        invalidatePendingSend(joinId);
+        clearPlayerTracking(joinId);
 
         String resourcePackUrl = plugin.getConfigManager().getResourcePackUrl();
         plugin.debug("CoinListener.onPlayerJoin() - Resource pack URL: {}",
@@ -102,23 +109,7 @@ public class CoinListener implements Listener {
 
         // Apply resource pack with a slight delay to ensure player is fully connected
         plugin.debug("CoinListener.onPlayerJoin() - Scheduling resource pack application in 20 ticks (1 second)");
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            // Double-check player is still online
-            if (!player.isOnline()) {
-                plugin.debug("CoinListener.onPlayerJoin() - Player {} went offline before resource pack could be applied", player.getName());
-                return;
-            }
-
-            try {
-                plugin.debug("CoinListener.onPlayerJoin() - Applying resource pack to player {}", player.getName());
-                sendCotrPack(player, plugin);
-                plugin.debug("CoinListener.onPlayerJoin() - Resource pack application initiated successfully for {}", player.getName());
-            } catch (Exception e) {
-                plugin.getLogger().log(java.util.logging.Level.SEVERE, "Failed to apply resource pack to " + player.getName(), e);
-                plugin.debug("CoinListener.onPlayerJoin() - Exception applying resource pack: {} - {}",
-                        e.getClass().getSimpleName(), e.getMessage());
-            }
-        }, 20L); // 1 second delay
+        schedulePackSend(player, plugin, 20L, "CoinListener.onPlayerJoin()");
     }
 
     /**
@@ -129,7 +120,7 @@ public class CoinListener implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
-        clearPlayerTracking(event.getPlayer().getUniqueId());
+        dropPlayerPackState(event.getPlayer().getUniqueId());
     }
 
     /**
@@ -248,7 +239,13 @@ public class CoinListener implements Listener {
             if (!player.isOnline()) {
                 continue;
             }
-            clearPlayerTracking(player.getUniqueId());
+            UUID playerId = player.getUniqueId();
+            // Drop queued join/retry sends so they cannot fire after this refresh
+            // and start a second prompt or retry cycle for the new pack.
+            invalidatePendingSend(playerId);
+            retryCounts.remove(playerId);
+            lastRetryTimes.remove(playerId);
+            packLoaded.remove(playerId);
             try {
                 // Drop the previous COTR pack by its stable id, then send the new one.
                 player.removeResourcePacks(oldId);
@@ -279,7 +276,7 @@ public class CoinListener implements Listener {
         // Check if player is still online
         if (!player.isOnline()) {
             plugin.debug("CoinListener.retryResourcePack() - Player {} is offline, skipping retry", player.getName());
-            clearPlayerTracking(playerId);
+            dropPlayerPackState(playerId);
             return;
         }
 
@@ -309,25 +306,52 @@ public class CoinListener implements Listener {
                 player.getName(), currentRetries, maxRetries, delayTicks);
 
         // Schedule retry with exponential backoff
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            // Check if player is still online
+        schedulePackSend(player, plugin, delayTicks, "CoinListener.retryResourcePack()");
+    }
+
+    /**
+     * Queues a COTR pack send and records the current generation token.
+     *
+     * If {@code /cotr reload} refreshes the pack before this task runs, the
+     * token is invalidated and the task returns without sending again.
+     *
+     * @param player     the player to send the pack to
+     * @param plugin     the plugin instance
+     * @param delayTicks delay before sending
+     * @param debugLabel caller name for debug logs
+     */
+    private void schedulePackSend(Player player, CoinOfTheRealmPlugin plugin, long delayTicks, String debugLabel) {
+        UUID playerId = player.getUniqueId();
+        cancelPendingTask(playerId);
+        // Each queued send gets its own generation so a cancelled task cannot
+        // share a token with the replacement send.
+        int token = packSendTracker.invalidate(playerId);
+        BukkitTask task = plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            pendingPackTasks.remove(playerId);
+            if (!packSendTracker.isCurrent(playerId, token)) {
+                plugin.debug("{} - Skipping stale pack send for {}", debugLabel, player.getName());
+                return;
+            }
             if (!player.isOnline()) {
-                plugin.debug("CoinListener.retryResourcePack() - Player {} went offline before retry", player.getName());
-                clearPlayerTracking(playerId);
+                plugin.debug("{} - Player {} went offline before resource pack could be applied",
+                        debugLabel, player.getName());
+                dropPlayerPackState(playerId);
                 return;
             }
 
             try {
-                plugin.debug("CoinListener.retryResourcePack() - Applying resource pack retry to player {}", player.getName());
+                plugin.debug("{} - Applying resource pack to player {}", debugLabel, player.getName());
                 sendCotrPack(player, plugin);
-                plugin.debug("CoinListener.retryResourcePack() - Retry application initiated successfully");
+                plugin.debug("{} - Resource pack application initiated successfully for {}",
+                        debugLabel, player.getName());
             } catch (Exception e) {
                 plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                        "Failed to retry resource pack for " + player.getName(), e);
-                plugin.debug("CoinListener.retryResourcePack() - Exception: {} - {}",
-                        e.getClass().getSimpleName(), e.getMessage());
+                        "Failed to apply resource pack to " + player.getName(), e);
+                plugin.debug("{} - Exception applying resource pack: {} - {}",
+                        debugLabel, e.getClass().getSimpleName(), e.getMessage());
             }
         }, delayTicks);
+        pendingPackTasks.put(playerId, task);
     }
 
     /**
@@ -361,8 +385,10 @@ public class CoinListener implements Listener {
         }
 
         boolean prompt = plugin.getConfigManager().isResourcePackPrompt();
-        // prompt: false means the pack is required; prompt: true leaves it optional
-        boolean cfgRequired = !prompt;
+        boolean kickOnDecline = plugin.getConfigManager().isResourcePackKickOnDecline();
+        // Keep the request optional so a decline still reaches this listener.
+        // prompt only controls the prompt text; kick-on-decline is enforced below.
+        boolean cfgRequired = CotrResourcePack.sendAsRequired(prompt, kickOnDecline);
         Component promptComponent = prompt
                 ? Component.text("Coin of the Realm uses a resource pack for coin, bag, and purse icons.")
                 : null;
@@ -385,6 +411,36 @@ public class CoinListener implements Listener {
         retryCounts.remove(playerId);
         lastRetryTimes.remove(playerId);
         packLoaded.remove(playerId);
+    }
+
+    /**
+     * Cancels pending sends and clears retry tracking for a player who left
+     * or whose delayed send found them offline.
+     *
+     * @param playerId the player's UUID
+     */
+    private void dropPlayerPackState(UUID playerId) {
+        invalidatePendingSend(playerId);
+        clearPlayerTracking(playerId);
+        packSendTracker.forget(playerId);
+    }
+
+    /**
+     * Cancels a queued send and bumps the generation so a task that already
+     * started cannot send after reload.
+     *
+     * @param playerId the player's UUID
+     */
+    private void invalidatePendingSend(UUID playerId) {
+        cancelPendingTask(playerId);
+        packSendTracker.invalidate(playerId);
+    }
+
+    private void cancelPendingTask(UUID playerId) {
+        BukkitTask task = pendingPackTasks.remove(playerId);
+        if (task != null) {
+            task.cancel();
+        }
     }
 
     private static String emptyIfNull(String value) {

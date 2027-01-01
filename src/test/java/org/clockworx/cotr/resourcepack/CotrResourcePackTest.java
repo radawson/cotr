@@ -59,4 +59,12 @@ class CotrResourcePackTest {
         assertFalse(CotrResourcePack.isValidSha1Hex("47f2dbd8c81f945077c2b6ad57a231ecda2eeb7"));
         assertFalse(CotrResourcePack.isValidSha1Hex(null));
     }
+
+    @Test
+    void packRequestStaysOptionalSoDeclineRetriesStillRun() {
+        assertFalse(CotrResourcePack.sendAsRequired(true, false));
+        assertFalse(CotrResourcePack.sendAsRequired(true, true));
+        assertFalse(CotrResourcePack.sendAsRequired(false, false));
+        assertFalse(CotrResourcePack.sendAsRequired(false, true));
+    }
 }

@@ -18,6 +18,8 @@ All notable changes to Coin of the Realm will be documented in this file.
 ### Fixed
 - `PlayerResourcePackStatusEvent` handling now ignores status from other plugins' packs, so retries and logs apply only to the COTR pack
 - Empty resource-pack hashes are sent as `""` for Adventure instead of a missing hash
+- Resource pack requests stay optional so `prompt: false` still allows decline retries and `kick-on-decline`
+- `/cotr reload` cancels queued join and retry pack sends so a refresh cannot start a second prompt cycle
 
 ## [0.5.0]
 
