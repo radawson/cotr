@@ -10,6 +10,17 @@ All notable changes to Coin of the Realm will be documented in this file.
 - Wallet and bank counting now include bags and trusted purse contents
 - Resource pack 64x64 icons for the bag and three purse fill states
 
+### Changed
+- Resource pack delivery uses Adventure's multi-pack API (`sendResourcePacks` with `replace(false)`) so the COTR pack stacks with packs from other plugins
+- COTR pack identity is a stable UUID derived from `coinoftherealm:pack`, not from the download URL
+- `/cotr reload` removes the old COTR pack id and sends the new URL/hash to online players when either value changes
+
+### Fixed
+- `PlayerResourcePackStatusEvent` handling now ignores status from other plugins' packs, so retries and logs apply only to the COTR pack
+- Empty resource-pack hashes are sent as `""` for Adventure instead of a missing hash
+- Resource pack requests stay optional so `prompt: false` still allows decline retries and `kick-on-decline`
+- `/cotr reload` cancels queued join and retry pack sends so a refresh cannot start a second prompt cycle
+
 ## [0.5.0]
 
 ### Added

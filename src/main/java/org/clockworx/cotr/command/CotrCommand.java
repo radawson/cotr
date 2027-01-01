@@ -989,11 +989,16 @@ public class CotrCommand implements CommandExecutor, TabCompleter {
         }
 
         CoinOfTheRealmPlugin plugin = CoinOfTheRealmPlugin.getInstance();
+        String previousPackUrl = plugin.getConfigManager().getResourcePackUrl();
+        String previousPackHash = plugin.getConfigManager().getResourcePackHash();
         boolean ok = plugin.getConfigManager().reload();
         if (ok) {
             plugin.reloadCurrencyFeatures();
+            if (plugin.getCoinListener() != null) {
+                plugin.getCoinListener().refreshOnlinePlayersAfterReload(previousPackUrl, previousPackHash);
+            }
             sender.sendMessage(Component.text("Coin of the Realm configuration reloaded.", NamedTextColor.GREEN));
-            sender.sendMessage(Component.text("(resource-pack URL/hash re-read; joining players will get the current pack)", NamedTextColor.GRAY));
+            sender.sendMessage(Component.text("(resource-pack URL/hash re-read; online players get a changed COTR pack without rejoining)", NamedTextColor.GRAY));
         } else {
             sender.sendMessage(Component.text("Reload failed — see the server console for details.", NamedTextColor.RED));
         }

@@ -16,6 +16,10 @@ resource-pack:
   # URL to the resource pack ZIP file
   # This will be automatically applied to players when they join
   # Leave empty to disable automatic resource pack application
+  # The pack is sent with a stable UUID and replace:false, so it stacks with
+  # packs from other plugins instead of replacing them.
+  # After changing url or hash, run /cotr reload to push the new pack to
+  # players who are already online.
   url: "https://github.com/radawson/cotr/raw/refs/heads/main/src/main/resources/cotr-resources.zip"
   
   # SHA-1 hash of the resource pack (optional, but recommended for security)

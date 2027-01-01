@@ -100,10 +100,12 @@ To use custom coin textures:
    coin:
      model: "cotr:coin"
    ```
-4. Distribute the resource pack to your players
+4. Set `resource-pack.url` and `resource-pack.hash` in `config.yml`
 5. Players without the resource pack will see the fallback material (default: gold nugget)
 
-For more information on resource pack setup, see the [Configuration Reference](CONFIGURATION.md#coinmodel).
+The plugin sends the pack with a stable UUID and `replace(false)`, so it stacks with packs from other plugins. After changing the URL or hash, run `/cotr reload` to update players who are already online.
+
+For more information on resource pack setup, see the [Configuration Reference](CONFIGURATION.md#resource-pack-configuration).
 
 ## ServiceIO Setup Details
 
