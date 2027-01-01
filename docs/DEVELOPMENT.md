@@ -97,8 +97,10 @@ cotr/
 │   │   │       │   └── CoinEntityManager.java
 │   │   │       ├── item/                        # Coin item system
 │   │   │       │   └── CoinItem.java
-│   │   │       └── listener/                     # Event listeners
-│   │   │           └── CoinListener.java
+│   │   │       ├── listener/                     # Event listeners
+│   │   │       │   └── CoinListener.java
+│   │   │       └── resourcepack/                 # Stable pack UUID and status filter
+│   │   │           └── CotrResourcePack.java
 │   │   └── resources/
 │   │       ├── plugin.yml                       # Plugin metadata
 │   │       ├── paper-plugin.yml                 # Paper plugin metadata

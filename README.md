@@ -18,6 +18,7 @@ A flexible, easy-to-use currency system plugin for Minecraft servers that provid
 - Creates unique, identifiable currency items using NBT data
 - Custom display name and lore for easy recognition
 - Resource pack support for custom textures (with fallback appearance)
+- Adventure multi-pack delivery so the COTR pack stacks with other plugins' packs
 - Persistent across server restarts
 
 ### 🎮 Flexible Integration
@@ -75,7 +76,7 @@ A flexible, easy-to-use currency system plugin for Minecraft servers that provid
 - `/cotr info` - View plugin information and statistics
 - `/cotr bag give <player> [n]` - Give Bags of Coins
 - `/cotr purse give [player]` - Give an empty Coin Purse
-- `/cotr reload` - Reload configuration
+- `/cotr reload` - Reload configuration. If the resource-pack URL or hash changed, online players receive the updated COTR pack without rejoining
 
 **Aliases**: `/coin`, `/coins`
 
@@ -223,6 +224,7 @@ For detailed installation instructions, including ServiceIO setup and troublesho
 The plugin uses a YAML configuration file (`config.yml`) that allows server administrators to customize:
 
 - **Coin appearance**: Material, display name, lore, and resource pack model
+- **Resource pack**: Download URL, SHA-1 hash, prompt, and retry settings. The pack is sent with a stable UUID and `replace(false)` so it stacks with other server packs
 - **Banking settings**: Enable/disable banking, account naming patterns, storage backend
 
 For complete configuration documentation, see [docs/CONFIGURATION.md](docs/CONFIGURATION.md).

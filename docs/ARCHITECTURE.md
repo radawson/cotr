@@ -120,9 +120,10 @@ Manages the visual representation of coins in the world.
 Event handler for coin-related events.
 
 **Responsibilities**:
-- Intercepting coin drops to create custom displays
-- Handling player interactions with coin displays
-- Managing coin pickup events
+- Sending the COTR resource pack on join with Adventure `sendResourcePacks` and `replace(false)`
+- Filtering `PlayerResourcePackStatusEvent` by the stable COTR pack UUID
+- Retrying only COTR pack failures, using the configured retry limits
+- Refreshing online players after `/cotr reload` when the pack URL or hash changes
 
 ### 6. CotrCommand
 

@@ -81,6 +81,7 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
     private EmeraldTracker emeraldTracker;
     private BankExchangeService bankExchangeService;
     private org.clockworx.cotr.item.PurseLedger purseLedger;
+    private CoinListener coinListener;
     
     @Override
     public void onEnable() {
@@ -132,7 +133,8 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
         org.clockworx.cotr.item.PurseRecipe.register(this);
 
         // Register event listeners
-        getServer().getPluginManager().registerEvents(new CoinListener(), this);
+        coinListener = new CoinListener();
+        getServer().getPluginManager().registerEvents(coinListener, this);
         getServer().getPluginManager().registerEvents(new org.clockworx.cotr.listener.CurrencyListener(), this);
         if (emeraldTracker != null) {
             getServer().getPluginManager().registerEvents(new EmeraldTrackingListener(emeraldTracker), this);
@@ -446,6 +448,16 @@ public class CoinOfTheRealmPlugin extends JavaPlugin {
      */
     public void reloadCurrencyFeatures() {
         org.clockworx.cotr.item.PurseRecipe.register(this);
+    }
+
+    /**
+     * Gets the coin/resource-pack listener.
+     *
+     * @return the listener, or null if the plugin is not enabled
+     */
+    @Nullable
+    public CoinListener getCoinListener() {
+        return coinListener;
     }
     
     /**

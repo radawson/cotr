@@ -169,6 +169,54 @@ Loads `assets/cotr/items/coin_purse.json`. The plugin writes `custom_model_data`
 
 Registers a shapeless recipe of leather plus a gold nugget. Coins, bags, and purses cannot be used as ingredients.
 
+## Resource Pack Configuration
+
+The `resource-pack` section in `config.yml` controls automatic pack delivery.
+
+Coin of the Realm sends its pack with Adventure's multi-pack API and `replace(false)`. The pack UUID is derived from the fixed key `coinoftherealm:pack`, so a URL or hash update replaces the previous COTR pack and leaves packs from other plugins in place.
+
+### `resource-pack.url`
+
+**Type**: String  
+**Default**: GitHub raw URL of `cotr-resources.zip`
+
+Download URL of the resource pack ZIP. Leave empty to disable automatic application.
+
+### `resource-pack.hash`
+
+**Type**: String (SHA-1 hex)  
+**Default**: hash of the bundled pack
+
+SHA-1 of the ZIP. Leave empty to skip verification. After changing the URL or hash, run `/cotr reload` so online players receive the new pack without rejoining.
+
+### `resource-pack.prompt`
+
+**Type**: Boolean  
+**Default**: `true`
+
+When `true`, players are prompted and the pack is optional. When `false`, the pack is required.
+
+### `resource-pack.max-retries`
+
+**Type**: Integer  
+**Default**: `3`
+
+Retry count after the player declines the COTR pack or the download fails. Status from other plugins' packs is ignored.
+
+### `resource-pack.kick-on-decline`
+
+**Type**: Boolean  
+**Default**: `false`
+
+Kicks a player who declines a mandatory pack (`prompt: false`).
+
+### `resource-pack.retry-delay`
+
+**Type**: Integer (ticks)  
+**Default**: `100`
+
+Base delay between retries. Each later retry doubles the delay.
+
 ## Banking Configuration
 
 The `banking` section controls the banking system integration with ServiceIO.
@@ -264,8 +312,10 @@ The plugin performs validation on configuration values:
 To reload the configuration without restarting the server:
 
 1. Edit `config.yml` in a text editor
-2. Use a plugin reload command (if your server supports it)
+2. Run `/cotr reload`
 3. Or restart the server
+
+If `resource-pack.url` or `resource-pack.hash` changed, `/cotr reload` removes the previous COTR pack from online players and sends the new one. Other plugins' packs stay loaded.
 
 **Note**: Some configuration changes (like `coin.item` or `coin.model`) may only take effect for newly created coins. Existing coins in player inventories or the world will retain their original appearance.
 
